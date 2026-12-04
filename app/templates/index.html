@@ -1,0 +1,138 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hospital Appointment System</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef4f8;
+            margin: 0;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+        }
+
+        h1 { color: #087c91; }
+
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin: 7px 0;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #087c91;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        li {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>Hospital Appointment System</h1>
+    <p>Book and manage your hospital appointments.</p>
+
+    <h2>Book an Appointment</h2>
+
+    <form id="bookingForm">
+        <input name="patient_name"
+               placeholder="Patient name" required>
+
+        <input name="doctor_name"
+               placeholder="Doctor name" required>
+
+        <input name="appointment_date"
+               type="date" required>
+
+        <input name="reason"
+               placeholder="Reason for appointment" required>
+
+        <button type="submit">Book Appointment</button>
+    </form>
+
+    <p id="message"></p>
+
+    <h2>Booked Appointments</h2>
+
+    <ul id="appointments"></ul>
+
+</div>
+
+<script>
+async function loadAppointments() {
+    const response = await fetch("/appointments");
+    const data = await response.json();
+
+    const list = document.getElementById("appointments");
+    list.innerHTML = "";
+
+    data.forEach(item => {
+        const li = document.createElement("li");
+
+        li.textContent =
+            `${item.patient_name} - ${item.doctor_name} - ` +
+            `${item.appointment_date} - ${item.reason} `;
+
+        const cancel = document.createElement("button");
+        cancel.textContent = "Cancel appointment";
+
+        cancel.onclick = async () => {
+            await fetch(`/cancel/${item.id}`, {
+                method: "DELETE"
+            });
+            loadAppointments();
+        };
+
+        li.appendChild(cancel);
+        list.appendChild(li);
+    });
+}
+
+document.getElementById("bookingForm").onsubmit =
+async function(event) {
+    event.preventDefault();
+
+    const data = Object.fromEntries(
+        new FormData(this).entries()
+    );
+
+    const response = await fetch("/book", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(data)
+    });
+
+    const result = await response.json();
+
+    document.getElementById("message").textContent =
+        result.message || result.error;
+
+    if (response.ok) {
+        this.reset();
+        loadAppointments();
+    }
+};
+
+loadAppointments();
+</script>
+</body>
+</html>
