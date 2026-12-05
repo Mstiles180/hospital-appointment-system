@@ -44,6 +44,27 @@ Check the source compiles:
 venv/bin/python -m py_compile app/app.py app/wsgi.py
 ```
 
+## Docker Compose volume permissions
+
+The application runs as UID/GID `10001`. If a named data volume was created by
+an older image and booking fails, check `docker compose logs hospital-app` for
+`attempt to write a readonly database`. When that specific error is present,
+repair ownership without deleting the database or appointments:
+
+```bash
+docker compose exec --user 0 hospital-app chown -R 10001:10001 /app/data
+docker compose restart hospital-app
+curl http://localhost:5000/health
+```
+
+## Run and verify with Docker Compose
+
+```bash
+docker compose up --build --detach
+docker compose ps
+curl http://localhost:5000/health
+```
+
 ## Deploy and verify on Minikube
 
 From the project directory:
