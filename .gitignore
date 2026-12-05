@@ -1,5 +1,12 @@
 venv/
 __pycache__/
 *.pyc
-app/hospital.db
+*.db
+*.db-*
+*.backup
+*-backup
 .env
+screenshots/
+evidence/
+*.pdf
+*_supporting_files.zip
