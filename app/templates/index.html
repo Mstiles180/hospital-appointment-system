@@ -212,7 +212,7 @@
                                     <th>Doctor</th>
                                     <th>Date</th>
                                     <th>Reason</th>
-                                    {% if user_role in ['admin', 'receptionist'] %}
+                                    {% if user_role in ['admin', 'receptionist', 'doctor'] %}
                                     <th>Action</th>
                                     {% endif %}
                                 </tr>
@@ -470,13 +470,15 @@
                     row.appendChild(cell);
                 });
 
-                if (USER_ROLE === "admin" || USER_ROLE === "receptionist") {
+                if (USER_ROLE === "admin" || USER_ROLE === "receptionist" ||
+                    USER_ROLE === "doctor") {
                     const cell = document.createElement("td");
                     const button = document.createElement("button");
 
-                    button.className = "btn btn-sm btn-danger";
-                    button.textContent = "Cancel";
-                    button.onclick = () => cancelAppointment(a.id);
+                    const isDoctor = USER_ROLE === "doctor";
+                    button.className = `btn btn-sm ${isDoctor ? "btn-success" : "btn-danger"}`;
+                    button.textContent = isDoctor ? "Done" : "Cancel";
+                    button.onclick = () => removeAppointment(a.id, isDoctor);
 
                     cell.appendChild(button);
                     row.appendChild(cell);
@@ -565,9 +567,12 @@
         });
     }
 
-    // CANCEL APPOINTMENT
-    async function cancelAppointment(id) {
-        if (!confirm("Cancel this appointment?")) return;
+    // COMPLETE OR CANCEL APPOINTMENT
+    async function removeAppointment(id, markDone) {
+        const prompt = markDone
+            ? "Mark this appointment as done and remove it from the schedule?"
+            : "Cancel this appointment?";
+        if (!confirm(prompt)) return;
 
         try {
             const response = await apiFetch(`/cancel/${id}`, {
@@ -577,10 +582,11 @@
             const result = await response.json();
 
             if (!response.ok) {
-                throw new Error(result.error || "Cancellation failed.");
+                throw new Error(result.error || "Could not update the appointment.");
             }
 
             await loadAppointments();
+            alert(result.message);
 
         } catch (error) {
             showError(error);

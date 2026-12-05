@@ -293,14 +293,20 @@ def get_appointments():
 
 # CANCEL APPOINTMENT
 @app.route("/cancel/<int:appointment_id>", methods=["DELETE"])
-@role_required("admin", "receptionist")
+@role_required("admin", "receptionist", "doctor")
 def cancel_appointment(appointment_id):
     connection = get_db()
 
-    cursor = connection.execute(
-        "DELETE FROM appointments WHERE id = ?",
-        (appointment_id,)
-    )
+    if session.get("role") == "doctor":
+        cursor = connection.execute("""
+            DELETE FROM appointments
+            WHERE id = ? AND LOWER(doctor_name) = LOWER(?)
+        """, (appointment_id, session.get("full_name")))
+    else:
+        cursor = connection.execute(
+            "DELETE FROM appointments WHERE id = ?",
+            (appointment_id,)
+        )
 
     connection.commit()
     connection.close()
@@ -308,7 +314,12 @@ def cancel_appointment(appointment_id):
     if cursor.rowcount == 0:
         return jsonify({"error": "Appointment not found."}), 404
 
-    return jsonify({"message": "Appointment cancelled successfully."})
+    message = (
+        "Appointment marked as done and removed from the schedule."
+        if session.get("role") == "doctor"
+        else "Appointment cancelled successfully."
+    )
+    return jsonify({"message": message})
 
 
 # REGISTER AND SEARCH ALL PATIENTS

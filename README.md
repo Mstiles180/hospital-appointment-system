@@ -20,6 +20,7 @@ docker pull marcellinh/carepoint-hospital-appointment-system:latest
 - The single replica is intentional: SQLite and Minikube's local `ReadWriteOnce` volume are not a horizontally scalable, zero-downtime design.
 - The application signing key is generated locally by the deployment script and stored in a Kubernetes Secret. It is not committed to this repository.
 - Doctors can view only patient records linked to their appointments; receptionist and administrator roles manage the full patient list.
+- Doctors can mark their own scheduled appointments as done; this removes the appointment from the schedule.
 - The pod uses resource limits, a read-only root filesystem, dropped Linux capabilities, health probes, and no service-account token.
 - The Docker build excludes local environment files, databases, backups, virtual environments, and screenshots via `.dockerignore`.
 

@@ -43,6 +43,12 @@ class HospitalAppTests(unittest.TestCase):
             data={"username": "frontdesk", "password": "test-password"},
         )
 
+    def login_as_doctor(self):
+        return self.client.post(
+            "/login",
+            data={"username": "doctor", "password": "test-password"},
+        )
+
     def test_health_endpoint_is_public(self):
         response = self.client.get("/health")
 
@@ -113,6 +119,76 @@ class HospitalAppTests(unittest.TestCase):
             ["Assigned Patient"],
         )
         self.assertEqual(denied_registration.status_code, 403)
+
+    def test_doctor_can_complete_only_their_own_appointment(self):
+        connection = app_module.get_db()
+        own_appointment = connection.execute(
+            """
+            INSERT INTO appointments
+                (patient_name, doctor_name, appointment_date, reason)
+            VALUES (?, ?, ?, ?)
+            """,
+            ("Assigned Patient", "Dr Example", "2026-12-10", "Consultation"),
+        )
+        own_id = own_appointment.lastrowid
+        other_appointment = connection.execute(
+            """
+            INSERT INTO appointments
+                (patient_name, doctor_name, appointment_date, reason)
+            VALUES (?, ?, ?, ?)
+            """,
+            ("Other Patient", "Dr Other", "2026-12-11", "Consultation"),
+        )
+        other_id = other_appointment.lastrowid
+        connection.commit()
+        connection.close()
+
+        self.login_as_doctor()
+        dashboard = self.client.get("/")
+        self.assertIn(b"<th>Action</th>", dashboard.data)
+        self.assertIn(
+            b'button.textContent = isDoctor ? "Done" : "Cancel";',
+            dashboard.data,
+        )
+        denied = self.client.delete(f"/cancel/{other_id}")
+        completed = self.client.delete(f"/cancel/{own_id}")
+
+        self.assertEqual(denied.status_code, 404)
+        self.assertEqual(completed.status_code, 200)
+        self.assertEqual(
+            completed.get_json(),
+            {"message": "Appointment marked as done and removed from the schedule."},
+        )
+        remaining = self.client.get("/appointments").get_json()
+        self.assertEqual(len(remaining), 0)
+        connection = app_module.get_db()
+        remaining_count = connection.execute(
+            "SELECT COUNT(*) FROM appointments"
+        ).fetchone()[0]
+        connection.close()
+        self.assertEqual(remaining_count, 1)
+
+    def test_receptionist_can_cancel_appointment(self):
+        connection = app_module.get_db()
+        appointment = connection.execute(
+            """
+            INSERT INTO appointments
+                (patient_name, doctor_name, appointment_date, reason)
+            VALUES (?, ?, ?, ?)
+            """,
+            ("Test Patient", "Dr Example", "2026-12-10", "Consultation"),
+        )
+        connection.commit()
+        connection.close()
+
+        self.login_as_receptionist()
+        response = self.client.delete(f"/cancel/{appointment.lastrowid}")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.get_json(),
+            {"message": "Appointment cancelled successfully."},
+        )
 
 
 if __name__ == "__main__":
