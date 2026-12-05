@@ -1,0 +1,16 @@
+
+services:
+  hospital-app:
+    build: .
+    container_name: hospital-appointment
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_PATH: /app/data/hospital.db
+    volumes:
+      - hospital_data:/app/data
+
+volumes:
+  hospital_data:

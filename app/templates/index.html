@@ -3,136 +3,855 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Hospital Appointment System</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CarePoint Hospital Management</title>
+
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 
     <style>
         body {
+            background: #f4f6fa;
             font-family: Arial, sans-serif;
-            background: #eef4f8;
-            margin: 0;
+        }
+
+        .sidebar {
+            min-height: 100vh;
+            background: #14213d;
+            color: white;
+            padding: 25px 15px;
+        }
+
+        .sidebar h4 {
+            margin-bottom: 30px;
+        }
+
+        .sidebar a {
+            display: block;
+            color: #dce3f0;
+            text-decoration: none;
+            padding: 12px;
+            margin-bottom: 7px;
+            border-radius: 8px;
+        }
+
+        .sidebar a:hover {
+            background: #263d66;
+            color: white;
+        }
+
+        .main-content {
             padding: 30px;
         }
 
-        .container {
-            max-width: 850px;
-            margin: auto;
+        .content-card, .stat-card {
             background: white;
-            padding: 25px;
             border-radius: 12px;
+            padding: 22px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            margin-bottom: 22px;
         }
 
-        h1 { color: #087c91; }
-
-        input, button {
-            width: 100%;
-            padding: 12px;
-            margin: 7px 0;
-            box-sizing: border-box;
+        .stat-number {
+            font-size: 28px;
+            font-weight: bold;
+            color: #14213d;
         }
 
-        button {
-            background: #087c91;
+        .section-title {
+            color: #14213d;
+            font-weight: bold;
+        }
+
+        .user-info {
+            background: #263d66;
             color: white;
-            border: none;
-            cursor: pointer;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
         }
 
-        li {
-            padding: 12px;
-            border-bottom: 1px solid #ddd;
+        .page-section {
+            scroll-margin-top: 20px;
+            margin-bottom: 35px;
+        }
+
+        .form-label {
+            font-weight: 600;
         }
     </style>
 </head>
 
 <body>
-<div class="container">
+<div class="container-fluid">
+    <div class="row">
 
-    <h1>Hospital Appointment System</h1>
-    <p>Book and manage your hospital appointments.</p>
+        <aside class="col-md-2 sidebar">
+            <h4><i class="bi bi-hospital"></i> CarePoint</h4>
 
-    <h2>Book an Appointment</h2>
+            <div class="user-info">
+                <strong>{{ user_name }}</strong><br>
+                <span class="text-capitalize">{{ user_role }}</span>
+            </div>
 
-    <form id="bookingForm">
-        <input name="patient_name"
-               placeholder="Patient name" required>
+            <a href="#dashboard"><i class="bi bi-grid"></i> Dashboard</a>
+            <a href="#appointments"><i class="bi bi-calendar-check"></i> Appointments</a>
+            <a href="#patients"><i class="bi bi-people"></i> Patients</a>
 
-        <input name="doctor_name"
-               placeholder="Doctor name" required>
+            {% if user_role == 'admin' %}
+            <a href="#staff"><i class="bi bi-person-gear"></i> Manage Staff</a>
+            {% endif %}
 
-        <input name="appointment_date"
-               type="date" required>
+            <hr>
 
-        <input name="reason"
-               placeholder="Reason for appointment" required>
+            <form method="POST" action="{{ url_for('logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-light w-100">
+                    <i class="bi bi-box-arrow-right"></i> Logout
+                </button>
+            </form>
+        </aside>
 
-        <button type="submit">Book Appointment</button>
-    </form>
+        <main class="col-md-10 main-content">
 
-    <p id="message"></p>
+            <!-- DASHBOARD -->
+            <section id="dashboard" class="page-section">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h2 class="section-title">Hospital Dashboard</h2>
+                        <p class="text-muted">
+                            Welcome, {{ user_name }}.
+                            Your role is {{ user_role }}.
+                        </p>
+                    </div>
+                    <span class="badge bg-success p-2">System Online</span>
+                </div>
 
-    <h2>Booked Appointments</h2>
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="stat-card">
+                            <p class="text-muted">Appointments</p>
+                            <div class="stat-number" id="totalAppointments">0</div>
+                        </div>
+                    </div>
 
-    <ul id="appointments"></ul>
+                    <div class="col-md-4">
+                        <div class="stat-card">
+                            <p class="text-muted">Today's Appointments</p>
+                            <div class="stat-number" id="todayAppointments">0</div>
+                        </div>
+                    </div>
 
+                    <div class="col-md-4">
+                        <div class="stat-card">
+                            <p class="text-muted">Registered Patients</p>
+                            <div class="stat-number" id="totalPatients">0</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- APPOINTMENTS -->
+            <section id="appointments" class="page-section">
+
+                {% if user_role in ['admin', 'receptionist'] %}
+                <div class="content-card">
+                    <h4 class="section-title mb-3">Book an Appointment</h4>
+
+                    <form id="appointmentForm">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Patient Name</label>
+                                <input type="text" id="patientName"
+                                       class="form-control" required>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Select Registered Doctor</label>
+                                <select id="doctorName" class="form-select" required>
+                                    <option value="">Loading doctors...</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Appointment Date</label>
+                                <input type="date" id="appointmentDate"
+                                       class="form-control" required>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Reason</label>
+                                <input type="text" id="reason"
+                                       class="form-control" required>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-plus-circle"></i> Book Appointment
+                        </button>
+                    </form>
+                </div>
+                {% endif %}
+
+                <div class="content-card">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h4 class="section-title">Appointments</h4>
+                        <input type="text" id="appointmentSearch"
+                               class="form-control w-25"
+                               placeholder="Search appointments...">
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Patient</th>
+                                    <th>Doctor</th>
+                                    <th>Date</th>
+                                    <th>Reason</th>
+                                    {% if user_role in ['admin', 'receptionist'] %}
+                                    <th>Action</th>
+                                    {% endif %}
+                                </tr>
+                            </thead>
+                            <tbody id="appointmentTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PATIENTS -->
+            <section id="patients" class="page-section">
+
+                {% if user_role in ['admin', 'receptionist'] %}
+                <div class="content-card">
+                    <h4 class="section-title mb-3">
+                        <i class="bi bi-person-plus"></i> Patient Registration
+                    </h4>
+
+                    <form id="patientForm">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Full Name</label>
+                                <input type="text" id="newPatientName"
+                                       class="form-control" required>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Phone Number</label>
+                                <input type="tel" id="patientPhone"
+                                       class="form-control">
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Email</label>
+                                <input type="email" id="patientEmail"
+                                       class="form-control">
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Gender</label>
+                                <select id="patientGender" class="form-select" required>
+                                    <option value="">Select gender</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Date of Birth</label>
+                                <input type="date" id="patientDOB"
+                                       class="form-control" required>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-success">
+                            Register Patient
+                        </button>
+                    </form>
+                </div>
+                {% endif %}
+
+                <!-- ALL REGISTERED PATIENTS -->
+                <div class="content-card">
+                    <h4 class="section-title mb-3">All Registered Patients</h4>
+
+                    <input type="text" id="patientSearch"
+                           class="form-control mb-3"
+                           placeholder="Search by patient name, phone or email...">
+
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Full Name</th>
+                                    <th>Phone</th>
+                                    <th>Email</th>
+                                    <th>Gender</th>
+                                    <th>Date of Birth</th>
+                                    {% if user_role == 'admin' %}
+                                    <th>Action</th>
+                                    {% endif %}
+                                </tr>
+                            </thead>
+                            <tbody id="patientTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- MY ASSIGNED PATIENTS -->
+                {% if user_role == 'doctor' %}
+                <div class="content-card" id="myAssignedPatientsCard"
+                     style="display: none;">
+
+                    <h4 class="section-title mb-3">
+                        <i class="bi bi-person-check"></i> My Assigned Patients
+                    </h4>
+
+                    <input type="text" id="myPatientSearch"
+                           class="form-control mb-3"
+                           placeholder="Search my assigned patients...">
+
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Full Name</th>
+                                    <th>Phone</th>
+                                    <th>Email</th>
+                                    <th>Gender</th>
+                                    <th>Date of Birth</th>
+                                </tr>
+                            </thead>
+                            <tbody id="myPatientTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+
+            </section>
+
+            <!-- ADMIN STAFF MANAGEMENT -->
+            {% if user_role == 'admin' %}
+            <section id="staff" class="page-section">
+                <div class="content-card">
+                    <h4 class="section-title mb-3">
+                        <i class="bi bi-person-gear"></i> Add Doctor or Receptionist
+                    </h4>
+
+                    <form id="staffForm">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Username</label>
+                                <input type="text" id="staffUsername"
+                                       class="form-control" required>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Full Name</label>
+                                <input type="text" id="staffFullName"
+                                       class="form-control" required>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Role</label>
+                                <select id="staffRole" class="form-select" required>
+                                    <option value="">Choose role</option>
+                                    <option value="doctor">Doctor</option>
+                                    <option value="receptionist">Receptionist</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Temporary Password</label>
+                                <input type="password" id="staffPassword"
+                                       class="form-control" minlength="10"
+                                       autocomplete="new-password" required>
+                                <small class="text-muted">
+                                    Minimum 10 characters.
+                                </small>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-person-plus"></i> Add Staff Member
+                        </button>
+                    </form>
+                </div>
+
+                <div class="content-card">
+                    <h4 class="section-title mb-3">Registered Staff</h4>
+
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Username</th>
+                                    <th>Full Name</th>
+                                    <th>Role</th>
+                                </tr>
+                            </thead>
+                            <tbody id="staffTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            {% endif %}
+
+        </main>
+    </div>
 </div>
 
 <script>
-async function loadAppointments() {
-    const response = await fetch("/appointments");
-    const data = await response.json();
+    const USER_ROLE = {{ user_role | tojson }};
+    const CSRF_TOKEN = document.querySelector(
+        'meta[name="csrf-token"]'
+    ).getAttribute("content");
 
-    const list = document.getElementById("appointments");
-    list.innerHTML = "";
+    async function apiFetch(url, options = {}) {
+        const headers = new Headers(options.headers || {});
+        headers.set("X-CSRFToken", CSRF_TOKEN);
 
-    data.forEach(item => {
-        const li = document.createElement("li");
+        const response = await fetch(url, {
+            ...options,
+            headers
+        });
 
-        li.textContent =
-            `${item.patient_name} - ${item.doctor_name} - ` +
-            `${item.appointment_date} - ${item.reason} `;
+        if (response.status === 401) {
+            window.location.href = "/login";
+            throw new Error("Please log in again.");
+        }
 
-        const cancel = document.createElement("button");
-        cancel.textContent = "Cancel appointment";
+        return response;
+    }
 
-        cancel.onclick = async () => {
-            await fetch(`/cancel/${item.id}`, {
+    function showError(error) {
+        alert(error.message || "Something went wrong.");
+        console.error(error);
+    }
+
+    // LOAD APPOINTMENTS
+    async function loadAppointments() {
+        try {
+            const response = await apiFetch("/appointments");
+            const appointments = await response.json();
+
+            if (!response.ok) {
+                throw new Error(appointments.error || "Could not load appointments.");
+            }
+
+            const table = document.getElementById("appointmentTable");
+            table.innerHTML = "";
+
+            const today = new Date().toLocaleDateString("en-CA");
+            let todayCount = 0;
+
+            appointments.forEach(a => {
+                if (a.appointment_date === today) todayCount++;
+
+                const row = document.createElement("tr");
+
+                [
+                    a.id,
+                    a.patient_name,
+                    a.doctor_name,
+                    a.appointment_date,
+                    a.reason
+                ].forEach(value => {
+                    const cell = document.createElement("td");
+                    cell.textContent = value ?? "";
+                    row.appendChild(cell);
+                });
+
+                if (USER_ROLE === "admin" || USER_ROLE === "receptionist") {
+                    const cell = document.createElement("td");
+                    const button = document.createElement("button");
+
+                    button.className = "btn btn-sm btn-danger";
+                    button.textContent = "Cancel";
+                    button.onclick = () => cancelAppointment(a.id);
+
+                    cell.appendChild(button);
+                    row.appendChild(cell);
+                }
+
+                table.appendChild(row);
+            });
+
+            document.getElementById("totalAppointments").textContent =
+                appointments.length;
+
+            document.getElementById("todayAppointments").textContent =
+                todayCount;
+
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    // LOAD REGISTERED DOCTORS
+    async function loadDoctors() {
+        const select = document.getElementById("doctorName");
+        if (!select) return;
+
+        try {
+            const response = await apiFetch("/doctors");
+            const doctors = await response.json();
+
+            if (!response.ok) {
+                throw new Error(doctors.error || "Could not load doctors.");
+            }
+
+            select.innerHTML = '<option value="">Select a doctor</option>';
+
+            doctors.forEach(doctor => {
+                const option = document.createElement("option");
+                option.value = doctor.full_name;
+                option.textContent = doctor.full_name;
+                select.appendChild(option);
+            });
+
+            if (doctors.length === 0) {
+                select.innerHTML = '<option value="">No doctors registered yet</option>';
+            }
+
+        } catch (error) {
+            select.innerHTML = '<option value="">Could not load doctors</option>';
+            showError(error);
+        }
+    }
+
+    // BOOK APPOINTMENT
+    const appointmentForm = document.getElementById("appointmentForm");
+
+    if (appointmentForm) {
+        appointmentForm.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            const data = {
+                patient_name: document.getElementById("patientName").value,
+                doctor_name: document.getElementById("doctorName").value,
+                appointment_date: document.getElementById("appointmentDate").value,
+                reason: document.getElementById("reason").value
+            };
+
+            try {
+                const response = await apiFetch("/book", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.error || "Booking failed.");
+                }
+
+                this.reset();
+                await loadAppointments();
+                alert(result.message);
+
+            } catch (error) {
+                showError(error);
+            }
+        });
+    }
+
+    // CANCEL APPOINTMENT
+    async function cancelAppointment(id) {
+        if (!confirm("Cancel this appointment?")) return;
+
+        try {
+            const response = await apiFetch(`/cancel/${id}`, {
                 method: "DELETE"
             });
-            loadAppointments();
-        };
 
-        li.appendChild(cancel);
-        list.appendChild(li);
-    });
-}
+            const result = await response.json();
 
-document.getElementById("bookingForm").onsubmit =
-async function(event) {
-    event.preventDefault();
+            if (!response.ok) {
+                throw new Error(result.error || "Cancellation failed.");
+            }
 
-    const data = Object.fromEntries(
-        new FormData(this).entries()
-    );
+            await loadAppointments();
 
-    const response = await fetch("/book", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify(data)
-    });
-
-    const result = await response.json();
-
-    document.getElementById("message").textContent =
-        result.message || result.error;
-
-    if (response.ok) {
-        this.reset();
-        loadAppointments();
+        } catch (error) {
+            showError(error);
+        }
     }
-};
 
-loadAppointments();
+    // LOAD ALL REGISTERED PATIENTS
+    async function loadPatients() {
+        try {
+            const response = await apiFetch("/patients");
+            const patients = await response.json();
+
+            if (!response.ok) {
+                throw new Error(patients.error || "Could not load patients.");
+            }
+
+            const table = document.getElementById("patientTable");
+            table.innerHTML = "";
+
+            patients.forEach(patient => {
+                const row = document.createElement("tr");
+
+                [
+                    patient.id,
+                    patient.full_name,
+                    patient.phone,
+                    patient.email,
+                    patient.gender,
+                    patient.date_of_birth
+                ].forEach(value => {
+                    const cell = document.createElement("td");
+                    cell.textContent = value || "-";
+                    row.appendChild(cell);
+                });
+
+                if (USER_ROLE === "admin") {
+                    const cell = document.createElement("td");
+                    const button = document.createElement("button");
+
+                    button.className = "btn btn-sm btn-danger";
+                    button.textContent = "Delete";
+                    button.onclick = () => deletePatient(patient.id);
+
+                    cell.appendChild(button);
+                    row.appendChild(cell);
+                }
+
+                table.appendChild(row);
+            });
+
+            document.getElementById("totalPatients").textContent =
+                patients.length;
+
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    // REGISTER PATIENT
+    const patientForm = document.getElementById("patientForm");
+
+    if (patientForm) {
+        patientForm.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            const data = {
+                full_name: document.getElementById("newPatientName").value,
+                phone: document.getElementById("patientPhone").value,
+                email: document.getElementById("patientEmail").value,
+                gender: document.getElementById("patientGender").value,
+                date_of_birth: document.getElementById("patientDOB").value
+            };
+
+            try {
+                const response = await apiFetch("/patients", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.error || "Registration failed.");
+                }
+
+                this.reset();
+                await loadPatients();
+                alert(result.message);
+
+            } catch (error) {
+                showError(error);
+            }
+        });
+    }
+
+    // DELETE PATIENT
+    async function deletePatient(id) {
+        if (!confirm("Delete this patient record?")) return;
+
+        try {
+            const response = await apiFetch(`/patients/${id}`, {
+                method: "DELETE"
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Could not delete patient.");
+            }
+
+            await loadPatients();
+
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    // LOAD DOCTOR'S ASSIGNED PATIENTS
+    async function loadMyPatients() {
+        const table = document.getElementById("myPatientTable");
+        const card = document.getElementById("myAssignedPatientsCard");
+
+        if (!table || !card) return;
+
+        try {
+            const response = await apiFetch("/my-patients");
+            const patients = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    patients.error || "Could not load assigned patients."
+                );
+            }
+
+            table.innerHTML = "";
+
+            // Hide the entire section when there are no assigned patients.
+            if (!Array.isArray(patients) || patients.length === 0) {
+                card.style.display = "none";
+                return;
+            }
+
+            card.style.display = "block";
+
+            patients.forEach(patient => {
+                const row = document.createElement("tr");
+
+                [
+                    patient.id,
+                    patient.full_name,
+                    patient.phone,
+                    patient.email,
+                    patient.gender,
+                    patient.date_of_birth
+                ].forEach(value => {
+                    const cell = document.createElement("td");
+                    cell.textContent = value || "-";
+                    row.appendChild(cell);
+                });
+
+                table.appendChild(row);
+            });
+
+        } catch (error) {
+            card.style.display = "none";
+            showError(error);
+        }
+    }
+
+    // ADMIN: LOAD STAFF
+    async function loadStaff() {
+        const table = document.getElementById("staffTable");
+        if (!table) return;
+
+        try {
+            const response = await apiFetch("/staff");
+            const staff = await response.json();
+
+            if (!response.ok) {
+                throw new Error(staff.error || "Could not load staff.");
+            }
+
+            table.innerHTML = "";
+
+            staff.forEach(member => {
+                const row = document.createElement("tr");
+
+                [
+                    member.id,
+                    member.username,
+                    member.full_name,
+                    member.role
+                ].forEach(value => {
+                    const cell = document.createElement("td");
+                    cell.textContent = value;
+                    row.appendChild(cell);
+                });
+
+                table.appendChild(row);
+            });
+
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    // ADMIN: ADD STAFF
+    const staffForm = document.getElementById("staffForm");
+
+    if (staffForm) {
+        staffForm.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            const data = {
+                username: document.getElementById("staffUsername").value.trim(),
+                full_name: document.getElementById("staffFullName").value.trim(),
+                role: document.getElementById("staffRole").value,
+                password: document.getElementById("staffPassword").value
+            };
+
+            try {
+                const response = await apiFetch("/staff", {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.error || "Could not create staff account.");
+                }
+
+                this.reset();
+                await loadStaff();
+                await loadDoctors();
+                alert(result.message);
+
+            } catch (error) {
+                showError(error);
+            }
+        });
+    }
+
+    // TABLE SEARCH
+    function setupSearch(inputId, tableId) {
+        const input = document.getElementById(inputId);
+        if (!input) return;
+
+        input.addEventListener("input", function() {
+            const search = this.value.toLowerCase();
+
+            document.querySelectorAll(`#${tableId} tr`).forEach(row => {
+                row.style.display =
+                    row.textContent.toLowerCase().includes(search) ? "" : "none";
+            });
+        });
+    }
+
+    setupSearch("appointmentSearch", "appointmentTable");
+    setupSearch("patientSearch", "patientTable");
+    setupSearch("myPatientSearch", "myPatientTable");
+
+    // INITIAL LOAD
+    loadAppointments();
+    loadPatients();
+    loadDoctors();
+    loadMyPatients();
+    loadStaff();
 </script>
+
 </body>
 </html>
